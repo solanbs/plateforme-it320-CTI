@@ -1,0 +1,25 @@
+title: Suppression des clichés instantanés par vssadmin (T1490)
+id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+status: experimental
+description: Détecte l'exécution de vssadmin.exe avec pour arguments 'delete shadows /all /quiet', technique T1490 d'inhibition de la récupération système.
+references:
+  - https://attack.mitre.org/techniques/T1490/
+author: Étudiant IT320
+date: 2026-11-10
+tags:
+  - attack.t1490
+  - attack.impact
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: '\vssadmin.exe'
+    CommandLine|contains|all:
+      - 'delete shadows'
+      - '/all'
+      - '/quiet'
+  condition: selection
+falsepositives:
+  - Administrateurs légitimes utilisant vssadmin pour gérer les clichés instantanés.
+level: high
