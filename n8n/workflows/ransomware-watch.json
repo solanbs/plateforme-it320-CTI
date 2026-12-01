@@ -38,7 +38,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const fs = require('fs');\n\n// Lire la liste des membres (minuscules, sans lignes vides ni commentaires)\nconst membres = fs.readFileSync('/data/membres.txt', 'utf8')\n  .split('\\n')\n  .map(l => l.trim().toLowerCase())\n  .filter(l => l && !l.startsWith('#'));\n\n// Lire les victimes depuis le fichier fixe (comme avant)\nconst chemin = '/data/ransomware/recentvictims.json';\nconst brut = JSON.parse(fs.readFileSync(chemin, 'utf8'));\n\n// Le fichier peut être un tableau, ou un objet contenant le tableau\nconst victimes = Array.isArray(brut)\n  ? brut\n  : (brut.victims || brut.data || brut.items || []);\n\n// Pour chaque victime, ajouter le champ « membre »\n// true si le nom de la victime figure dans la liste des membres, false sinon\nconst result = victimes.map(v => {\n  const nom = String(v.victim || v.name || '').trim().toLowerCase();\n  const estMembre = membres.includes(nom);\n  // On conserve TOUTES les victimes, on ajoute juste le champ membre\n  return { json: { ...v, membre: estMembre } };\n});\n\nreturn result;\n"
+        "jsCode": "const fs = require('fs');\n\nconst chemin = '/data/ransomware/recentvictims.json';\nconst brut = JSON.parse(fs.readFileSync(chemin, 'utf8'));\n\n// Le fichier peut être un tableau, ou un objet qui contient le tableau\nconst victimes = Array.isArray(brut)\n  ? brut\n  : (brut.victims || brut.data || brut.items || []);\n\n// Un item n8n par victime\nreturn victimes.map(v => ({ json: v }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -89,44 +89,6 @@
       ],
       "id": "7b17187b-9849-4f92-8ef0-1d4305ea3bbd",
       "notes": "PAS de format: 'json' : la règle doit sortir en texte brut (YARA / YAML)."
-    },
-    {
-      "position": [
-        224,
-        -80
-      ],
-      "name": "Membres touchés",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 1,
-      "parameters": {
-        "conditions": {
-          "boolean": [
-            {
-              "leftValue": "={{ $json.membre }}",
-              "rightValue": true,
-              "operator": "equal"
-            }
-          ],
-          "combinator": "and"
-        }
-      }
-    },
-    {
-      "position": [
-        448,
-        -272
-      ],
-      "name": "Notification mail membre",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "parameters": {
-        "fromEmail": "ransomwatch@it320.local",
-        "toEmail": "cert-diffusion@it320.local",
-        "subject": "Nouvelle victime de ransomware détectée",
-        "text": "Nouvelle victime détectée par le workflow ransomware-watch.\n\nVictime : {{ $json.victim }}\nGroupe : {{ $json.group }}\nPriorité IA : {{ $json.ia.priorite }}\nRésumé : {{ $json.ia.resume }}\nMembre touché : OUI",
-        "emailFormat": "text",
-        "options": {}
-      }
     },
     {
       "parameters": {
@@ -232,18 +194,18 @@
         [
           {
             "node": "HTTP Request",
-            "type": "n8n-nodes-base.httpRequest",
+            "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "HTTP Request": {
+    "When clicking ‘Execute workflow’": {
       "main": [
         [
           {
             "node": "Code in JavaScript",
-            "type": "n8n-nodes-base.code",
+            "type": "main",
             "index": 0
           }
         ]
@@ -253,48 +215,30 @@
       "main": [
         [
           {
-            "node": "Membres touchés",
-            "type": "n8n-nodes-base.if",
+            "node": "Filtre",
+            "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "When clicking 'Execute workflow'": {
+    "HTTP Request": {
       "main": [
         [
           {
-            "node": "Membres touchés",
-            "type": "n8n-nodes-base.if",
+            "node": "Filtre",
+            "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Membres touchés": {
+    "Filtre": {
       "main": [
-        [
-          {
-            "node": "Notification mail membre",
-            "type": "n8n-nodes-base.emailSend",
-            "index": 0
-          }
-        ],
         [
           {
             "node": "Prepare Prompt",
-            "type": "n8n-nodes-base.code",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Prepare Prompt": {
-      "main": [
-        [
-          {
-            "node": "Ollama résumé",
-            "type": "n8n-nodes-base.httpRequest",
+            "type": "main",
             "index": 0
           }
         ]
@@ -305,7 +249,18 @@
         [
           {
             "node": "Validation",
-            "type": "n8n-nodes-base.code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Prompt": {
+      "main": [
+        [
+          {
+            "node": "Ollama résumé",
+            "type": "main",
             "index": 0
           }
         ]
@@ -316,7 +271,7 @@
         [
           {
             "node": "Construct MISP",
-            "type": "n8n-nodes-base.code",
+            "type": "main",
             "index": 0
           }
         ]
@@ -327,7 +282,7 @@
         [
           {
             "node": "MISP /events/add",
-            "type": "n8n-nodes-base.httpRequest",
+            "type": "main",
             "index": 0
           }
         ]
